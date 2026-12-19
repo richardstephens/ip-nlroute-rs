@@ -69,6 +69,9 @@ pub enum Error {
     #[error("Response contained invalid data: {reason}")]
     InvalidDataInResponse { reason: &'static str },
 
+    #[error("Invalid prefix length {prefix_len} (must be at most {max})")]
+    InvalidPrefixLength { prefix_len: u8, max: u8 },
+
     #[error("Not implemented")]
     NotImplemented,
 }
