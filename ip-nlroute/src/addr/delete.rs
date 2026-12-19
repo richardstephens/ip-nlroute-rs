@@ -28,6 +28,7 @@ use std::net::Ipv4Addr;
 /// a primary address also causes the kernel to drop secondary addresses in the
 /// same subnet.
 #[derive(Debug, Clone)]
+#[cfg_attr(not(all(target_os = "linux", feature = "netlink")), allow(dead_code))]
 pub struct AddrDeleteRequest {
     if_index: u32,
     ip: Ipv4Addr,

@@ -14,8 +14,10 @@ use neli::{
     router::synchronous::NlRouterReceiverHandle,
     rtnl::{Ifaddrmsg, IfaddrmsgBuilder},
 };
+#[cfg(all(target_os = "linux", feature = "netlink"))]
 use std::collections::BTreeMap;
 
+#[cfg_attr(not(all(target_os = "linux", feature = "netlink")), allow(dead_code))]
 pub struct AddrGetRequest {
     if_index: Option<u32>,
 }

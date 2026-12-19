@@ -1,6 +1,7 @@
 use crate::NetlinkRouteHandle;
 use crate::error::Error;
 use crate::link::set_response::LinkSetResponse;
+#[cfg(all(target_os = "linux", feature = "netlink"))]
 use crate::util::mappers::interface::resolve_ifname;
 use macaddr::MacAddr6;
 #[cfg(all(target_os = "linux", feature = "netlink"))]
@@ -13,6 +14,7 @@ use neli::{
     types::{Buffer, RtBuffer},
 };
 
+#[cfg_attr(not(all(target_os = "linux", feature = "netlink")), allow(dead_code))]
 pub struct LinkSetRequest {
     if_index: u32,
     promisc: Option<bool>,

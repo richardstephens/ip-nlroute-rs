@@ -1,6 +1,8 @@
 use crate::NetlinkRouteHandle;
 use crate::error::Error;
-use crate::route::{Route, RouteGetResponse, RouteProtocol};
+use crate::route::RouteGetResponse;
+#[cfg(all(target_os = "linux", feature = "netlink"))]
+use crate::route::{Route, RouteProtocol};
 #[cfg(all(target_os = "linux", feature = "netlink"))]
 use crate::util::mappers::ip::rtattr_to_ipv4;
 

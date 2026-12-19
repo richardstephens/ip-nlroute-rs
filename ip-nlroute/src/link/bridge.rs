@@ -2,6 +2,7 @@ use crate::NetlinkRouteHandle;
 use crate::error::Error;
 use macaddr::MacAddr6;
 
+#[cfg(all(target_os = "linux", feature = "netlink"))]
 use crate::util::mappers::interface::resolve_ifname;
 #[cfg(all(target_os = "linux", feature = "netlink"))]
 use neli::{
@@ -126,6 +127,7 @@ pub struct BridgeSetResponse {
     pub if_index: u32,
 }
 
+#[cfg_attr(not(all(target_os = "linux", feature = "netlink")), allow(dead_code))]
 pub struct BridgeCreateRequest {
     name: String,
     options: BridgeOptions,
@@ -202,6 +204,7 @@ impl BridgeCreateRequest {
 }
 
 /// Request to update the options of an existing bridge.
+#[cfg_attr(not(all(target_os = "linux", feature = "netlink")), allow(dead_code))]
 pub struct BridgeSetRequest {
     if_index: u32,
     options: BridgeOptions,

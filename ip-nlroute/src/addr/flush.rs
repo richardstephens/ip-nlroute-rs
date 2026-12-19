@@ -13,6 +13,7 @@ use nix::net::if_::if_nametoindex;
 use crate::NetlinkRouteHandle;
 use crate::error::Error;
 
+#[cfg_attr(not(all(target_os = "linux", feature = "netlink")), allow(dead_code))]
 pub struct AddrFlushRequest {
     if_index: u32,
 }
@@ -33,7 +34,7 @@ impl AddrFlushRequest {
     }
 
     #[cfg(not(all(target_os = "linux", feature = "netlink")))]
-    pub fn send(&self, h: &mut NetlinkRouteHandle) -> Result<AddrFlushResponse, Error> {
+    pub fn send(&self, _h: &mut NetlinkRouteHandle) -> Result<AddrFlushResponse, Error> {
         Err(Error::NotImplemented)
     }
 

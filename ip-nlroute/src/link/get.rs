@@ -1,6 +1,9 @@
 use crate::NetlinkRouteHandle;
 use crate::error::Error;
-use crate::link::get_response::{Link, LinkGetResponse};
+#[cfg(all(target_os = "linux", feature = "netlink"))]
+use crate::link::get_response::Link;
+use crate::link::get_response::LinkGetResponse;
+#[cfg(all(target_os = "linux", feature = "netlink"))]
 use crate::util::mappers::interface::resolve_ifname;
 #[cfg(all(target_os = "linux", feature = "netlink"))]
 use neli::{
@@ -16,6 +19,7 @@ use neli::{
 #[cfg(all(target_os = "linux", feature = "netlink"))]
 use std::collections::BTreeMap;
 
+#[cfg_attr(not(all(target_os = "linux", feature = "netlink")), allow(dead_code))]
 pub struct LinkGetRequest {
     if_index: Option<u32>,
 }

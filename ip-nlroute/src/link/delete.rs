@@ -1,6 +1,7 @@
 use crate::NetlinkRouteHandle;
 use crate::error::Error;
 use crate::link::delete_response::LinkDeleteResponse;
+#[cfg(all(target_os = "linux", feature = "netlink"))]
 use crate::util::mappers::interface::resolve_ifname;
 #[cfg(all(target_os = "linux", feature = "netlink"))]
 use neli::{
@@ -13,6 +14,7 @@ use neli::{
 
 /// Request to delete a link (e.g. a bridge created with
 /// [`BridgeCreateRequest`](crate::link::bridge::BridgeCreateRequest)).
+#[cfg_attr(not(all(target_os = "linux", feature = "netlink")), allow(dead_code))]
 pub struct LinkDeleteRequest {
     if_index: u32,
 }

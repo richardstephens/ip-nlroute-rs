@@ -12,6 +12,7 @@
 use crate::NetlinkRouteHandle;
 use crate::error::Error;
 
+#[cfg(all(target_os = "linux", feature = "netlink"))]
 use crate::util::mappers::interface::resolve_ifname;
 #[cfg(all(target_os = "linux", feature = "netlink"))]
 use neli::{
@@ -47,6 +48,7 @@ pub struct BridgeVlanResponse {
 }
 
 /// Request to add a VLAN to a bridge port (or the bridge itself).
+#[cfg_attr(not(all(target_os = "linux", feature = "netlink")), allow(dead_code))]
 pub struct BridgeVlanAddRequest {
     if_index: u32,
     vid: u16,
@@ -128,6 +130,7 @@ impl BridgeVlanAddRequest {
 }
 
 /// Request to remove a VLAN from a bridge port (or the bridge itself).
+#[cfg_attr(not(all(target_os = "linux", feature = "netlink")), allow(dead_code))]
 pub struct BridgeVlanDelRequest {
     if_index: u32,
     vid: u16,
