@@ -79,6 +79,7 @@ impl RouteGetRequest {
                 }
 
                 let dst_prefix_len = *p.rtm_dst_len();
+                let tos = *p.rtm_tos();
                 let protocol: RouteProtocol = (*p.rtm_protocol()).into();
                 let scope = (*p.rtm_scope()).into();
                 let route_type = (*p.rtm_type()).into();
@@ -89,6 +90,13 @@ impl RouteGetRequest {
                 let mut prefsrc = None;
                 let mut oif: Option<u32> = None;
                 let mut metric = None;
+                let mut match_attrs = crate::route::RouteMatchAttrs::default();
+
+                // Raw RTA_* constants not unconditionally exposed by neli.
+                const RTA_VIA: u16 = 18;
+                const RTA_ENCAP_TYPE: u16 = 21;
+                const RTA_ENCAP: u16 = 22;
+                const RTA_NH_ID: u16 = 30;
 
                 for rtattr in p.rtattrs().iter() {
                     match *rtattr.rta_type() {
@@ -111,7 +119,48 @@ impl RouteGetRequest {
                                 }
                             })?)
                         }
-                        _ => {}
+                        Rta::Multipath => {
+                            match_attrs.multipath = Some(rtattr.payload().as_ref().to_vec());
+                        }
+                        Rta::Metrics => {
+                            match_attrs.metrics = Some(rtattr.payload().as_ref().to_vec());
+                        }
+                        Rta::Flow => {
+                            match_attrs.flow =
+                                Some(rtattr.get_payload_as::<u32>().map_err(|e| {
+                                    Error::Deserialise {
+                                        what: "route flow",
+                                        source: Box::new(e),
+                                    }
+                                })?);
+                        }
+                        other => match u16::from(other) {
+                            RTA_VIA => {
+                                match_attrs.via = Some(rtattr.payload().as_ref().to_vec());
+                            }
+                            RTA_ENCAP_TYPE => {
+                                match_attrs.encap_type =
+                                    Some(rtattr.get_payload_as::<u16>().map_err(|e| {
+                                        Error::Deserialise {
+                                            what: "route encap type",
+                                            source: Box::new(e),
+                                        }
+                                    })?);
+                            }
+                            RTA_ENCAP => {
+                                match_attrs.encap = Some(rtattr.payload().as_ref().to_vec());
+                            }
+                            RTA_NH_ID => {
+                                match_attrs.nh_id =
+                                    Some(rtattr.get_payload_as::<u32>().map_err(|e| {
+                                        Error::Deserialise {
+                                            what: "nexthop id",
+                                            source: Box::new(e),
+                                        }
+                                    })?);
+                            }
+                            _ => {}
+                        },
                     }
                 }
 
@@ -129,14 +178,17 @@ impl RouteGetRequest {
                 routes.push(Route {
                     dst,
                     dst_prefix_len,
+                    tos,
                     gateway,
                     prefsrc,
+                    oif,
                     oif_name,
                     protocol,
                     scope,
                     route_type,
                     metric,
                     flags,
+                    match_attrs,
                 });
             }
         }

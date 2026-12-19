@@ -1,5 +1,6 @@
 #[cfg(all(target_os = "linux", feature = "netlink"))]
 use neli::consts::rtnl::{RtScope, RtmF, Rtn, Rtprot};
+use std::fmt;
 use std::net::Ipv4Addr;
 
 #[derive(Debug)]
@@ -7,18 +8,55 @@ pub struct RouteGetResponse {
     pub routes: Vec<Route>,
 }
 
-#[derive(Debug)]
+/// Extra netlink route attributes preserved from `RTM_NEWROUTE` so that
+/// [`RouteDeleteRequest`](crate::route::delete::RouteDeleteRequest) can
+/// reproduce them accurately in `RTM_DELROUTE`.
+#[cfg(all(target_os = "linux", feature = "netlink"))]
+#[derive(Clone, Default)]
+pub(crate) struct RouteMatchAttrs {
+    pub(crate) nh_id: Option<u32>,
+    pub(crate) multipath: Option<Vec<u8>>,
+    pub(crate) via: Option<Vec<u8>>,
+    pub(crate) metrics: Option<Vec<u8>>,
+    pub(crate) flow: Option<u32>,
+    pub(crate) encap_type: Option<u16>,
+    pub(crate) encap: Option<Vec<u8>>,
+}
+
 pub struct Route {
     pub dst: Option<Ipv4Addr>,
     pub dst_prefix_len: u8,
+    pub tos: u8,
     pub gateway: Option<Ipv4Addr>,
     pub prefsrc: Option<Ipv4Addr>,
+    pub oif: Option<u32>,
     pub oif_name: Option<String>,
     pub protocol: RouteProtocol,
     pub scope: RouteScope,
     pub route_type: RouteType,
     pub metric: Option<u32>,
     pub flags: RouteFlags,
+    #[cfg(all(target_os = "linux", feature = "netlink"))]
+    pub(crate) match_attrs: RouteMatchAttrs,
+}
+
+impl fmt::Debug for Route {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Route")
+            .field("dst", &self.dst)
+            .field("dst_prefix_len", &self.dst_prefix_len)
+            .field("tos", &self.tos)
+            .field("gateway", &self.gateway)
+            .field("prefsrc", &self.prefsrc)
+            .field("oif", &self.oif)
+            .field("oif_name", &self.oif_name)
+            .field("protocol", &self.protocol)
+            .field("scope", &self.scope)
+            .field("route_type", &self.route_type)
+            .field("metric", &self.metric)
+            .field("flags", &self.flags)
+            .finish()
+    }
 }
 
 #[derive(Debug, Default, Clone, Copy)]
@@ -84,6 +122,21 @@ impl From<Rtprot> for RouteProtocol {
     }
 }
 
+#[cfg(all(target_os = "linux", feature = "netlink"))]
+impl From<RouteProtocol> for Rtprot {
+    fn from(p: RouteProtocol) -> Self {
+        match p {
+            RouteProtocol::Unspec => Rtprot::Unspec,
+            RouteProtocol::Redirect => Rtprot::Redirect,
+            RouteProtocol::Kernel => Rtprot::Kernel,
+            RouteProtocol::Boot => Rtprot::Boot,
+            RouteProtocol::Static => Rtprot::Static,
+            RouteProtocol::Dhcp => Rtprot::from(16),
+            RouteProtocol::Other(v) => Rtprot::from(v),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum RouteScope {
     Universe,
@@ -104,6 +157,20 @@ impl From<RtScope> for RouteScope {
             RtScope::Host => RouteScope::Host,
             RtScope::Nowhere => RouteScope::Nowhere,
             RtScope::UnrecognizedConst(v) => RouteScope::Other(v),
+        }
+    }
+}
+
+#[cfg(all(target_os = "linux", feature = "netlink"))]
+impl From<RouteScope> for RtScope {
+    fn from(s: RouteScope) -> Self {
+        match s {
+            RouteScope::Universe => RtScope::Universe,
+            RouteScope::Site => RtScope::Site,
+            RouteScope::Link => RtScope::Link,
+            RouteScope::Host => RtScope::Host,
+            RouteScope::Nowhere => RtScope::Nowhere,
+            RouteScope::Other(v) => RtScope::from(v),
         }
     }
 }
@@ -141,6 +208,27 @@ impl From<Rtn> for RouteType {
             Rtn::Nat => RouteType::Nat,
             Rtn::Xresolve => RouteType::Xresolve,
             Rtn::UnrecognizedConst(v) => RouteType::Other(v),
+        }
+    }
+}
+
+#[cfg(all(target_os = "linux", feature = "netlink"))]
+impl From<RouteType> for Rtn {
+    fn from(value: RouteType) -> Self {
+        match value {
+            RouteType::Unspec => Rtn::Unspec,
+            RouteType::Unicast => Rtn::Unicast,
+            RouteType::Local => Rtn::Local,
+            RouteType::Broadcast => Rtn::Broadcast,
+            RouteType::Anycast => Rtn::Anycast,
+            RouteType::Multicast => Rtn::Multicast,
+            RouteType::Blackhole => Rtn::Blackhole,
+            RouteType::Unreachable => Rtn::Unreachable,
+            RouteType::Prohibit => Rtn::Prohibit,
+            RouteType::Throw => Rtn::Throw,
+            RouteType::Nat => Rtn::Nat,
+            RouteType::Xresolve => Rtn::Xresolve,
+            RouteType::Other(v) => Rtn::from(v),
         }
     }
 }
