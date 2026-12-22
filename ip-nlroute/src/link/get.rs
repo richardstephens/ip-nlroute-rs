@@ -169,3 +169,45 @@ fn rtattr_to_kind(rtattr: &neli::rtnl::Rtattr<Ifla, neli::types::Buffer>) -> Opt
         .ok()?;
     Some(kind.trim_end_matches('\0').to_owned())
 }
+
+#[cfg(all(test, target_os = "linux", feature = "netlink"))]
+mod tests {
+    use super::*;
+    use neli::rtnl::RtattrBuilder;
+    use neli::types::{Buffer, RtBuffer};
+
+    fn make_linkinfo_with_kind(payload: &[u8]) -> neli::rtnl::Rtattr<Ifla, Buffer> {
+        let mut info = RtBuffer::<IflaInfo, Buffer>::new();
+        info.push(
+            RtattrBuilder::default()
+                .rta_type(IflaInfo::Kind)
+                .rta_payload(payload)
+                .build()
+                .unwrap(),
+        );
+        RtattrBuilder::default()
+            .rta_type(Ifla::Linkinfo)
+            .rta_payload(info)
+            .build()
+            .unwrap()
+    }
+
+    #[test]
+    fn rtattr_to_kind_parses_nul_terminated_kind() {
+        assert_eq!(
+            rtattr_to_kind(&make_linkinfo_with_kind(b"bridge\0")).as_deref(),
+            Some("bridge")
+        );
+        assert_eq!(
+            rtattr_to_kind(&make_linkinfo_with_kind(b"dummy\0")).as_deref(),
+            Some("dummy")
+        );
+
+        let empty_linkinfo = RtattrBuilder::default()
+            .rta_type(Ifla::Linkinfo)
+            .rta_payload(RtBuffer::<IflaInfo, Buffer>::new())
+            .build()
+            .unwrap();
+        assert_eq!(rtattr_to_kind(&empty_linkinfo), None);
+    }
+}
