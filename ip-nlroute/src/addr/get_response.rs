@@ -3,7 +3,7 @@ use crate::error::Error;
 use std::collections::BTreeMap;
 use std::net::Ipv4Addr;
 
-#[derive(Debug)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct AddrGetResponse {
     pub interfaces: BTreeMap<u32, AddrGetInterface>,
 }
@@ -27,19 +27,23 @@ impl AddrGetResponse {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct AddrGetInterface {
     pub if_name: Option<String>,
     pub(crate) addresses: Vec<AddrGetInterfaceAddressV4>,
 }
 
 impl AddrGetInterface {
+    pub fn new(if_name: Option<String>, addresses: Vec<AddrGetInterfaceAddressV4>) -> Self {
+        Self { if_name, addresses }
+    }
+
     pub fn addresses_v4(&self) -> &[AddrGetInterfaceAddressV4] {
         self.addresses.as_slice()
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct AddrGetInterfaceAddressV4 {
     // these are named here for what netlink calls them.
     pub(crate) local: Option<Ipv4Addr>,
@@ -52,6 +56,20 @@ pub struct AddrGetInterfaceAddressV4 {
 }
 
 impl AddrGetInterfaceAddressV4 {
+    pub fn new(ip: Ipv4Addr, prefix_len: u8) -> Self {
+        Self {
+            local: Some(ip),
+            address: Some(ip),
+            prefix_len,
+            ..Self::default()
+        }
+    }
+
+    pub fn with_peer(mut self, peer: Ipv4Addr) -> Self {
+        self.address = Some(peer);
+        self
+    }
+
     pub fn ip(&self) -> Option<Ipv4Addr> {
         if let Some(ip) = self.local {
             Some(ip)

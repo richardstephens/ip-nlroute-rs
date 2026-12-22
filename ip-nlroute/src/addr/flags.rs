@@ -1,5 +1,5 @@
 /// Flags associated with an interface address.
-#[derive(Default, Clone, Copy, Debug)]
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AddressFlags {
     pub secondary: bool,
     pub nodad: bool,

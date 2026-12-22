@@ -3,7 +3,7 @@ use neli::consts::rtnl::{RtScope, RtmF, Rtn, Rtprot};
 use std::fmt;
 use std::net::Ipv4Addr;
 
-#[derive(Debug)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct RouteGetResponse {
     pub routes: Vec<Route>,
 }
@@ -12,7 +12,7 @@ pub struct RouteGetResponse {
 /// [`RouteDeleteRequest`](crate::route::delete::RouteDeleteRequest) can
 /// reproduce them accurately in `RTM_DELROUTE`.
 #[cfg(all(target_os = "linux", feature = "netlink"))]
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub(crate) struct RouteMatchAttrs {
     pub(crate) nh_id: Option<u32>,
     pub(crate) multipath: Option<Vec<u8>>,
@@ -23,6 +23,7 @@ pub(crate) struct RouteMatchAttrs {
     pub(crate) encap: Option<Vec<u8>>,
 }
 
+#[derive(Clone, PartialEq, Eq)]
 pub struct Route {
     pub dst: Option<Ipv4Addr>,
     pub dst_prefix_len: u8,
@@ -38,6 +39,27 @@ pub struct Route {
     pub flags: RouteFlags,
     #[cfg(all(target_os = "linux", feature = "netlink"))]
     pub(crate) match_attrs: RouteMatchAttrs,
+}
+
+impl Default for Route {
+    fn default() -> Self {
+        Self {
+            dst: None,
+            dst_prefix_len: 0,
+            tos: 0,
+            gateway: None,
+            prefsrc: None,
+            oif: None,
+            oif_name: None,
+            protocol: RouteProtocol::Unspec,
+            scope: RouteScope::Universe,
+            route_type: RouteType::Unspec,
+            metric: None,
+            flags: RouteFlags::default(),
+            #[cfg(all(target_os = "linux", feature = "netlink"))]
+            match_attrs: RouteMatchAttrs::default(),
+        }
+    }
 }
 
 impl fmt::Debug for Route {
@@ -59,7 +81,7 @@ impl fmt::Debug for Route {
     }
 }
 
-#[derive(Debug, Default, Clone, Copy)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct RouteFlags {
     pub dead: bool,
     pub pervasive: bool,
@@ -96,7 +118,7 @@ impl From<RtmF> for RouteFlags {
         }
     }
 }
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RouteProtocol {
     Unspec,
     Redirect,
@@ -137,7 +159,7 @@ impl From<RouteProtocol> for Rtprot {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RouteScope {
     Universe,
     Site,
@@ -175,7 +197,7 @@ impl From<RouteScope> for RtScope {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RouteType {
     Unspec,
     Unicast,

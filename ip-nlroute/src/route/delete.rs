@@ -5,6 +5,8 @@ use crate::route::RouteMatchAttrs;
 use crate::route::delete_response::RouteDeleteResponse;
 use crate::route::{Route, RouteProtocol, RouteScope, RouteType};
 #[cfg(all(target_os = "linux", feature = "netlink"))]
+use crate::util::mappers::interface::resolve_ifname;
+#[cfg(all(target_os = "linux", feature = "netlink"))]
 use neli::{
     consts::nl::NlmF,
     consts::rtnl::{RtAddrFamily, RtTable, Rta, Rtm},
@@ -88,13 +90,17 @@ impl RouteDeleteRequest {
                 max: 32,
             });
         }
+        let oif = match route.oif {
+            Some(idx) => Some(idx),
+            None => route.oif_name.as_deref().map(resolve_ifname).transpose()?,
+        };
         Ok(RouteDeleteRequest {
             dst: route.dst,
             dst_prefix_len: route.dst_prefix_len,
             tos: route.tos,
             gateway: route.gateway,
             prefsrc: route.prefsrc,
-            oif: route.oif,
+            oif,
             protocol: route.protocol,
             scope: route.scope,
             route_type: route.route_type,
