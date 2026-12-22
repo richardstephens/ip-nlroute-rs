@@ -1,18 +1,21 @@
+use crate::NetlinkRouteHandle;
 use crate::addr::flush_response::AddrFlushResponse;
+use crate::error::Error;
+#[cfg(all(target_os = "linux", feature = "netlink"))]
+use crate::util::mappers::interface::resolve_ifname;
 #[cfg(all(target_os = "linux", feature = "netlink"))]
 use neli::{
     consts::nl::NlmF,
-    consts::rtnl::{RtAddrFamily, RtScope, Rtm},
+    consts::rtnl::{IfaF, RtAddrFamily, RtScope, Rtm},
+    err::RouterError,
     nl::NlPayload,
     router::synchronous::NlRouterReceiverHandle,
     rtnl::{Ifaddrmsg, IfaddrmsgBuilder},
 };
 #[cfg(all(target_os = "linux", feature = "netlink"))]
-use nix::net::if_::if_nametoindex;
+use nix::errno::Errno;
 
-use crate::NetlinkRouteHandle;
-use crate::error::Error;
-
+/// Flushes all IPv4 addresses from an interface
 #[cfg_attr(not(all(target_os = "linux", feature = "netlink")), allow(dead_code))]
 pub struct AddrFlushRequest {
     if_index: u32,
@@ -26,11 +29,9 @@ impl AddrFlushRequest {
 
     #[cfg(all(target_os = "linux", feature = "netlink"))]
     pub fn for_ifname(ifname: &str) -> Result<Self, Error> {
-        let if_index = if_nametoindex(ifname).map_err(|e| Error::InterfaceLookup {
-            ifname: ifname.to_owned(),
-            source: e,
-        })?;
-        Ok(AddrFlushRequest { if_index })
+        Ok(AddrFlushRequest {
+            if_index: resolve_ifname(ifname)?,
+        })
     }
 
     #[cfg(not(all(target_os = "linux", feature = "netlink")))]
@@ -54,7 +55,6 @@ impl AddrFlushRequest {
             .send(Rtm::Getaddr, NlmF::DUMP, NlPayload::Payload(ifaddrmsg))
             .map_err(|e| Error::Send(Box::new(e)))?;
 
-        // Collect addresses to delete from this round.
         let mut to_delete: Vec<Ifaddrmsg> = vec![];
 
         for response in recv {
@@ -66,7 +66,6 @@ impl AddrFlushRequest {
                         actual: format!("{:?}", header.nl_type()),
                     });
                 }
-                //TODO: is there any point to this check?
                 if *p.ifa_index() == self.if_index {
                     to_delete.push(p.clone());
                 } else {
@@ -77,17 +76,33 @@ impl AddrFlushRequest {
             }
         }
 
+        // Delete secondary addresses before primaries
+        to_delete.sort_by_key(|msg| !msg.ifa_flags().contains(IfaF::SECONDARY));
+
         for addr_msg in to_delete {
             let recv: NlRouterReceiverHandle<Rtm, Ifaddrmsg> = h
                 .rtnl
                 .send(Rtm::Deladdr, NlmF::ACK, NlPayload::Payload(addr_msg))
                 .map_err(|e| Error::Send(Box::new(e)))?;
 
+            let mut deleted = true;
             for response in recv {
-                response.map_err(|e| Error::Receive(Box::new(e)))?;
+                match response {
+                    Ok(_) => {}
+                    Err(RouterError::Nlmsgerr(ref nlerr))
+                        if *nlerr.error() == -(Errno::EADDRNOTAVAIL as i32) =>
+                    {
+                        // Address was already gone (e.g. removed concurrently or
+                        // cascaded from a primary deletion); keep flushing the rest.
+                        deleted = false;
+                    }
+                    Err(e) => return Err(Error::Receive(Box::new(e))),
+                }
             }
 
-            addresses_flushed += 1;
+            if deleted {
+                addresses_flushed += 1;
+            }
         }
 
         Ok(AddrFlushResponse { addresses_flushed })
