@@ -52,12 +52,21 @@ pub fn addr_show(sc_args: AddrShowArgs) -> anyhow::Result<()> {
 pub struct AddrFlushArgs {
     #[clap(long)]
     ifname: String,
+    #[clap(long, conflicts_with = "dynamic")]
+    permanent: bool,
+    #[clap(long, conflicts_with = "permanent")]
+    dynamic: bool,
 }
 
 pub fn addr_flush(fl_args: AddrFlushArgs) -> anyhow::Result<()> {
     let mut nl = NetlinkRouteHandle::open()?;
 
-    let req = AddrFlushRequest::for_ifname(&fl_args.ifname)?;
+    let mut req = AddrFlushRequest::for_ifname(&fl_args.ifname)?;
+    if fl_args.permanent {
+        req = req.permanent();
+    } else if fl_args.dynamic {
+        req = req.dynamic();
+    }
 
     let response = req.send(&mut nl)?;
 

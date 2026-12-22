@@ -15,10 +15,19 @@ use neli::{
 #[cfg(all(target_os = "linux", feature = "netlink"))]
 use nix::errno::Errno;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(not(all(target_os = "linux", feature = "netlink")), allow(dead_code))]
+enum PermanenceFilter {
+    Permanent,
+    Dynamic,
+}
+
 /// Flushes all IPv4 addresses from an interface
+#[derive(Debug, Clone)]
 #[cfg_attr(not(all(target_os = "linux", feature = "netlink")), allow(dead_code))]
 pub struct AddrFlushRequest {
     if_index: u32,
+    permanence: Option<PermanenceFilter>,
 }
 
 impl AddrFlushRequest {
@@ -29,9 +38,24 @@ impl AddrFlushRequest {
 
     #[cfg(all(target_os = "linux", feature = "netlink"))]
     pub fn for_ifname(ifname: &str) -> Result<Self, Error> {
-        Ok(AddrFlushRequest {
-            if_index: resolve_ifname(ifname)?,
-        })
+        Ok(Self::for_index(resolve_ifname(ifname)?))
+    }
+
+    pub fn for_index(if_index: u32) -> Self {
+        AddrFlushRequest {
+            if_index,
+            permanence: None,
+        }
+    }
+
+    pub fn permanent(mut self) -> Self {
+        self.permanence = Some(PermanenceFilter::Permanent);
+        self
+    }
+
+    pub fn dynamic(mut self) -> Self {
+        self.permanence = Some(PermanenceFilter::Dynamic);
+        self
     }
 
     #[cfg(not(all(target_os = "linux", feature = "netlink")))]
@@ -67,7 +91,15 @@ impl AddrFlushRequest {
                     });
                 }
                 if *p.ifa_index() == self.if_index {
-                    to_delete.push(p.clone());
+                    let is_permanent = p.ifa_flags().contains(IfaF::PERMANENT);
+                    let matches = match self.permanence {
+                        None => true,
+                        Some(PermanenceFilter::Permanent) => is_permanent,
+                        Some(PermanenceFilter::Dynamic) => !is_permanent,
+                    };
+                    if matches {
+                        to_delete.push(p.clone());
+                    }
                 } else {
                     return Err(Error::InvalidDataInResponse {
                         reason: "received ifindex violating filter",
