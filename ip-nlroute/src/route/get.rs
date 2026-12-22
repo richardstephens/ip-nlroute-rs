@@ -4,6 +4,8 @@ use crate::route::RouteGetResponse;
 #[cfg(all(target_os = "linux", feature = "netlink"))]
 use crate::route::{Route, RouteProtocol};
 #[cfg(all(target_os = "linux", feature = "netlink"))]
+use crate::util::mappers::interface::resolve_ifname;
+#[cfg(all(target_os = "linux", feature = "netlink"))]
 use crate::util::mappers::ip::rtattr_to_ipv4;
 
 #[cfg(all(target_os = "linux", feature = "netlink"))]
@@ -15,13 +17,18 @@ use neli::{
     },
     nl::{NlPayload, Nlmsghdr},
     router::synchronous::NlRouterReceiverHandle,
-    rtnl::{Rtmsg, RtmsgBuilder},
+    rtnl::{RtattrBuilder, Rtmsg, RtmsgBuilder},
+    types::{Buffer, RtBuffer},
 };
 
+#[derive(Debug, Clone)]
+#[cfg_attr(not(all(target_os = "linux", feature = "netlink")), allow(dead_code))]
 pub struct RouteGetRequest {
     /// When set, only return routes that would match this destination address
     /// (mirrors `ip route show to match ADDR`).
     to_match: Option<std::net::Ipv4Addr>,
+    oif: Option<u32>,
+    include_multipath: bool,
 }
 
 impl Default for RouteGetRequest {
@@ -32,12 +39,55 @@ impl Default for RouteGetRequest {
 
 impl RouteGetRequest {
     pub fn new() -> Self {
-        RouteGetRequest { to_match: None }
+        RouteGetRequest {
+            to_match: None,
+            oif: None,
+            include_multipath: true,
+        }
+    }
+
+    #[cfg(not(all(target_os = "linux", feature = "netlink")))]
+    pub fn for_ifname(_ifname: &str) -> Result<Self, Error> {
+        Err(Error::NotImplemented)
+    }
+
+    #[cfg(all(target_os = "linux", feature = "netlink"))]
+    pub fn for_ifname(ifname: &str) -> Result<Self, Error> {
+        Ok(Self::for_index(resolve_ifname(ifname)?))
+    }
+
+    pub fn for_index(if_index: u32) -> Self {
+        Self::new().oif_index(if_index)
+    }
+
+    pub fn oif_index(mut self, if_index: u32) -> Self {
+        self.oif = Some(if_index);
+        self
+    }
+
+    #[cfg(not(all(target_os = "linux", feature = "netlink")))]
+    pub fn oif_ifname(self, _ifname: &str) -> Result<Self, Error> {
+        Err(Error::NotImplemented)
+    }
+
+    #[cfg(all(target_os = "linux", feature = "netlink"))]
+    pub fn oif_ifname(self, ifname: &str) -> Result<Self, Error> {
+        Ok(self.oif_index(resolve_ifname(ifname)?))
     }
 
     /// Only return routes that would match `addr` (as `ip route show to match`).
     pub fn to_match(mut self, addr: std::net::Ipv4Addr) -> Self {
         self.to_match = Some(addr);
+        self
+    }
+
+    /// Controls whether multipath routes appear in the response (defaults to `true`).
+    ///
+    /// When an interface filter is set, kernel `RTA_OIF` filtering returns
+    /// multipath routes with a nexthop on that interface even though
+    /// `Route::oif` is `None`. Pass `false` to exclude multipath routes.
+    pub fn include_multipath(mut self, include: bool) -> Self {
+        self.include_multipath = include;
         self
     }
 
@@ -48,6 +98,16 @@ impl RouteGetRequest {
     #[cfg(all(target_os = "linux", feature = "netlink"))]
     pub fn send(&self, h: &mut NetlinkRouteHandle) -> Result<RouteGetResponse, Error> {
         use nix::net::if_::if_indextoname;
+        let mut attrs = RtBuffer::<Rta, Buffer>::new();
+        if let Some(oif) = self.oif {
+            attrs.push(
+                RtattrBuilder::default()
+                    .rta_type(Rta::Oif)
+                    .rta_payload(oif)
+                    .build()?,
+            );
+        }
+
         let rtmsg = RtmsgBuilder::default()
             .rtm_family(RtAddrFamily::Inet)
             .rtm_dst_len(0)
@@ -57,6 +117,7 @@ impl RouteGetRequest {
             .rtm_protocol(Rtprot::Unspec)
             .rtm_scope(RtScope::Universe)
             .rtm_type(Rtn::Unspec)
+            .rtattrs(attrs)
             .build()?;
 
         let recv: NlRouterReceiverHandle<Rtm, Rtmsg> = h
@@ -164,6 +225,17 @@ impl RouteGetRequest {
                             _ => {}
                         },
                     }
+                }
+
+                if !self.include_multipath && match_attrs.multipath.is_some() {
+                    continue;
+                }
+
+                if let Some(want_oif) = self.oif
+                    && match_attrs.multipath.is_none()
+                    && oif != Some(want_oif)
+                {
+                    continue;
                 }
 
                 // Client-side "to match" filter, as iproute2 does: keep only

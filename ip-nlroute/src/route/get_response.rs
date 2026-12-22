@@ -62,6 +62,23 @@ impl Default for Route {
     }
 }
 
+impl Route {
+    pub fn is_default(&self) -> bool {
+        self.dst_prefix_len == 0 && self.dst.is_none_or(|d| d == Ipv4Addr::UNSPECIFIED)
+    }
+
+    pub fn is_multipath(&self) -> bool {
+        #[cfg(all(target_os = "linux", feature = "netlink"))]
+        {
+            self.match_attrs.multipath.is_some()
+        }
+        #[cfg(not(all(target_os = "linux", feature = "netlink")))]
+        {
+            false
+        }
+    }
+}
+
 impl fmt::Debug for Route {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Route")

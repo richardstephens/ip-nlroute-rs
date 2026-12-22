@@ -1,6 +1,5 @@
 use clap::{Args, Subcommand};
 use ip_nlroute::NetlinkRouteHandle;
-use ip_nlroute::link::LinkGetRequest;
 use ip_nlroute::route::delete::RouteDeleteRequest;
 use ip_nlroute::route::get::RouteGetRequest;
 use std::net::Ipv4Addr;
@@ -13,20 +12,40 @@ pub struct RouteArgs {
 
 #[derive(Subcommand, Debug)]
 pub enum RouteSubcommand {
-    Show,
+    Show(RouteShowArgs),
     DelDefault(RouteDelDefaultArgs),
+}
+
+#[derive(Args, Debug, Default)]
+pub struct RouteShowArgs {
+    #[clap(long)]
+    ifname: Option<String>,
+    #[clap(long)]
+    to_match: Option<Ipv4Addr>,
+    #[clap(long)]
+    exclude_multipath: bool,
 }
 
 pub fn route_main(args: RouteArgs) -> anyhow::Result<()> {
     match args.sc {
-        None | Some(RouteSubcommand::Show) => route_show(),
+        None => route_show(RouteShowArgs::default()),
+        Some(RouteSubcommand::Show(args)) => route_show(args),
         Some(RouteSubcommand::DelDefault(args)) => route_del_default(args),
     }
 }
 
-fn route_show() -> anyhow::Result<()> {
+fn route_show(show_args: RouteShowArgs) -> anyhow::Result<()> {
     let mut nl = NetlinkRouteHandle::open()?;
-    let req = RouteGetRequest::new();
+    let mut req = match show_args.ifname.as_deref() {
+        Some(ifname) => RouteGetRequest::for_ifname(ifname)?,
+        None => RouteGetRequest::new(),
+    };
+    if let Some(addr) = show_args.to_match {
+        req = req.to_match(addr);
+    }
+    if show_args.exclude_multipath {
+        req = req.include_multipath(false);
+    }
     let response = req.send(&mut nl)?;
 
     println!("{:#?}", response.routes);
@@ -49,15 +68,12 @@ pub struct RouteDelDefaultArgs {
 
 fn route_del_default(del_args: RouteDelDefaultArgs) -> anyhow::Result<()> {
     let mut nl = NetlinkRouteHandle::open()?;
-    let if_index = LinkGetRequest::for_ifname(&del_args.ifname)?
-        .send(&mut nl)?
-        .get_only()?
-        .if_index;
-    let response = RouteGetRequest::new().send(&mut nl)?;
+    let response = RouteGetRequest::for_ifname(&del_args.ifname)?
+        .include_multipath(false)
+        .send(&mut nl)?;
 
     let matching = response.routes.iter().filter(|route| {
-        route.dst_prefix_len == 0
-            && route.oif == Some(if_index)
+        route.is_default()
             && del_args.gateway.is_none_or(|g| route.gateway == Some(g))
             && del_args
                 .metric
