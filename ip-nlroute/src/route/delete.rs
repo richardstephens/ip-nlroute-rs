@@ -10,11 +10,14 @@ use crate::util::mappers::interface::resolve_ifname;
 use neli::{
     consts::nl::NlmF,
     consts::rtnl::{RtAddrFamily, RtTable, Rta, Rtm},
+    err::RouterError,
     nl::NlPayload,
     router::synchronous::NlRouterReceiverHandle,
     rtnl::{RtattrBuilder, Rtmsg, RtmsgBuilder},
     types::{Buffer, RtBuffer},
 };
+#[cfg(all(target_os = "linux", feature = "netlink"))]
+use nix::errno::Errno;
 use std::fmt;
 use std::net::Ipv4Addr;
 
@@ -119,6 +122,16 @@ impl RouteDeleteRequest {
     /// Returns an error if no matching route exists in the main table.
     #[cfg(all(target_os = "linux", feature = "netlink"))]
     pub fn send(&self, h: &mut NetlinkRouteHandle) -> Result<RouteDeleteResponse, Error> {
+        self.send_inner(h, false)?;
+        Ok(RouteDeleteResponse)
+    }
+
+    #[cfg(all(target_os = "linux", feature = "netlink"))]
+    pub(crate) fn send_inner(
+        &self,
+        h: &mut NetlinkRouteHandle,
+        ignore_missing: bool,
+    ) -> Result<bool, Error> {
         // Raw RTA_* constants not unconditionally exposed by neli.
         const RTA_VIA: u16 = 18;
         const RTA_ENCAP_TYPE: u16 = 21;
@@ -244,10 +257,19 @@ impl RouteDeleteRequest {
             .send(Rtm::Delroute, NlmF::ACK, NlPayload::Payload(rtmsg))
             .map_err(|e| Error::Send(Box::new(e)))?;
 
+        let mut deleted = true;
         for response in recv {
-            response.map_err(|e| Error::Receive(Box::new(e)))?;
+            match response {
+                Ok(_) => {}
+                Err(RouterError::Nlmsgerr(ref nlerr))
+                    if ignore_missing && *nlerr.error() == -(Errno::ESRCH as i32) =>
+                {
+                    deleted = false;
+                }
+                Err(e) => return Err(Error::Receive(Box::new(e))),
+            }
         }
 
-        Ok(RouteDeleteResponse)
+        Ok(deleted)
     }
 }

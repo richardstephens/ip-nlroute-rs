@@ -2,6 +2,7 @@ use clap::{Args, Subcommand};
 use ip_nlroute::NetlinkRouteHandle;
 use ip_nlroute::route::add::RouteAddRequest;
 use ip_nlroute::route::delete::RouteDeleteRequest;
+use ip_nlroute::route::flush::RouteFlushRequest;
 use ip_nlroute::route::get::RouteGetRequest;
 use std::net::Ipv4Addr;
 
@@ -16,6 +17,7 @@ pub enum RouteSubcommand {
     Show(RouteShowArgs),
     AddDefault(RouteAddDefaultArgs),
     DelDefault(RouteDelDefaultArgs),
+    Flush(RouteFlushArgs),
 }
 
 #[derive(Args, Debug, Default)]
@@ -34,6 +36,7 @@ pub fn route_main(args: RouteArgs) -> anyhow::Result<()> {
         Some(RouteSubcommand::Show(args)) => route_show(args),
         Some(RouteSubcommand::AddDefault(args)) => route_add_default(args),
         Some(RouteSubcommand::DelDefault(args)) => route_del_default(args),
+        Some(RouteSubcommand::Flush(args)) => route_flush(args),
     }
 }
 
@@ -109,6 +112,19 @@ fn route_add_default(add_args: RouteAddDefaultArgs) -> anyhow::Result<()> {
         req = req.metric(metric);
     }
     let response = req.send(&mut nl)?;
+    println!("{:#?}", response);
+    Ok(())
+}
+
+#[derive(Args, Debug)]
+pub struct RouteFlushArgs {
+    #[clap(long)]
+    ifname: String,
+}
+
+fn route_flush(flush_args: RouteFlushArgs) -> anyhow::Result<()> {
+    let mut nl = NetlinkRouteHandle::open()?;
+    let response = RouteFlushRequest::for_ifname(&flush_args.ifname)?.send(&mut nl)?;
     println!("{:#?}", response);
     Ok(())
 }
