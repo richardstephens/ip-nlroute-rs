@@ -1,5 +1,6 @@
 use clap::{Args, Subcommand};
 use ip_nlroute::NetlinkRouteHandle;
+use ip_nlroute::route::add::RouteAddRequest;
 use ip_nlroute::route::delete::RouteDeleteRequest;
 use ip_nlroute::route::get::RouteGetRequest;
 use std::net::Ipv4Addr;
@@ -13,6 +14,7 @@ pub struct RouteArgs {
 #[derive(Subcommand, Debug)]
 pub enum RouteSubcommand {
     Show(RouteShowArgs),
+    AddDefault(RouteAddDefaultArgs),
     DelDefault(RouteDelDefaultArgs),
 }
 
@@ -30,6 +32,7 @@ pub fn route_main(args: RouteArgs) -> anyhow::Result<()> {
     match args.sc {
         None => route_show(RouteShowArgs::default()),
         Some(RouteSubcommand::Show(args)) => route_show(args),
+        Some(RouteSubcommand::AddDefault(args)) => route_add_default(args),
         Some(RouteSubcommand::DelDefault(args)) => route_del_default(args),
     }
 }
@@ -84,5 +87,28 @@ fn route_del_default(del_args: RouteDelDefaultArgs) -> anyhow::Result<()> {
         println!("deleted {:#?}", route);
     }
 
+    Ok(())
+}
+
+#[derive(Args, Debug)]
+pub struct RouteAddDefaultArgs {
+    #[clap(long)]
+    ifname: String,
+    #[clap(long)]
+    gateway: Ipv4Addr,
+    #[clap(long)]
+    metric: Option<u32>,
+}
+
+fn route_add_default(add_args: RouteAddDefaultArgs) -> anyhow::Result<()> {
+    let mut nl = NetlinkRouteHandle::open()?;
+    let mut req = RouteAddRequest::default_route()
+        .gateway(add_args.gateway)
+        .oif_ifname(&add_args.ifname)?;
+    if let Some(metric) = add_args.metric {
+        req = req.metric(metric);
+    }
+    let response = req.send(&mut nl)?;
+    println!("{:#?}", response);
     Ok(())
 }
