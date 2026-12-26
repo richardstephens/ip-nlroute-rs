@@ -17,6 +17,9 @@ macaddr = "1.0.1"
 neli = { version = "0.7", optional = true }
 nix = { version = "0.32", features = ["net", "poll", "socket"], optional = true }
 
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+serde_json = "1"
+
 [features]
 netlink = ["neli", "nix"]
 default = ["netlink"]
