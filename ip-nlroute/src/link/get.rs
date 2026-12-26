@@ -98,7 +98,9 @@ impl LinkGetRequest {
 
                 for rtattr in p.rtattrs().iter() {
                     match *rtattr.rta_type() {
-                        Ifla::Ifname => if_name = Some(rtattr_to_ifname(rtattr)?),
+                        Ifla::Ifname => {
+                            if_name = Some(crate::util::mappers::ip::rtattr_to_string(rtattr)?)
+                        }
                         Ifla::Mtu => mtu = Some(rtattr_to_u32(rtattr, "link MTU")?),
                         Ifla::Address => address = Some(rtattr_to_hwaddr(rtattr)),
                         Ifla::Broadcast => broadcast = Some(rtattr_to_hwaddr(rtattr)),
@@ -134,14 +136,6 @@ impl LinkGetRequest {
 }
 
 #[cfg(all(target_os = "linux", feature = "netlink"))]
-fn rtattr_to_ifname(
-    rtattr: &neli::rtnl::Rtattr<Ifla, neli::types::Buffer>,
-) -> Result<String, Error> {
-    let name = crate::util::mappers::ip::rtattr_to_string(rtattr)?;
-    Ok(name.trim_end_matches('\0').to_owned())
-}
-
-#[cfg(all(target_os = "linux", feature = "netlink"))]
 fn rtattr_to_u32(
     rtattr: &neli::rtnl::Rtattr<Ifla, neli::types::Buffer>,
     what: &'static str,
@@ -164,10 +158,8 @@ fn rtattr_to_hwaddr(
 #[cfg(all(target_os = "linux", feature = "netlink"))]
 fn rtattr_to_kind(rtattr: &neli::rtnl::Rtattr<Ifla, neli::types::Buffer>) -> Option<String> {
     let handle = rtattr.get_attr_handle::<IflaInfo>().ok()?;
-    let kind = handle
-        .get_attr_payload_as_with_len::<String>(IflaInfo::Kind)
-        .ok()?;
-    Some(kind.trim_end_matches('\0').to_owned())
+    let kind_attr = handle.get_attribute(IflaInfo::Kind)?;
+    crate::util::mappers::ip::rtattr_to_string(kind_attr).ok()
 }
 
 #[cfg(all(test, target_os = "linux", feature = "netlink"))]
@@ -209,5 +201,21 @@ mod tests {
             .build()
             .unwrap();
         assert_eq!(rtattr_to_kind(&empty_linkinfo), None);
+    }
+
+    #[test]
+    fn rtattr_to_kind_handles_empty_and_unterminated_kind() {
+        assert_eq!(
+            rtattr_to_kind(&make_linkinfo_with_kind(b"")).as_deref(),
+            Some("")
+        );
+        assert_eq!(
+            rtattr_to_kind(&make_linkinfo_with_kind(b"bridge")).as_deref(),
+            Some("bridge")
+        );
+        assert_eq!(
+            rtattr_to_kind(&make_linkinfo_with_kind(b"bridge\0junk")).as_deref(),
+            Some("bridge")
+        );
     }
 }
