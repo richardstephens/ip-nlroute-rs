@@ -96,7 +96,6 @@ impl LinkMonitor {
     /// Returns [`Error::Io`] with `InvalidInput` if `bytes` is `0` or exceeds `i32::MAX`.
     /// The kernel doubles the requested value for bookkeeping and caps it at
     /// `net.core.rmem_max`; the return value reflects the size reported by `getsockopt`.
-    #[cfg(all(target_os = "linux", feature = "netlink"))]
     pub fn set_recv_buffer_size(&self, bytes: usize) -> Result<usize, Error> {
         #[cfg(all(target_os = "linux", feature = "netlink"))]
         {
