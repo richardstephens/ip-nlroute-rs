@@ -51,8 +51,6 @@ impl LinkGetRequest {
 
     #[cfg(all(target_os = "linux", feature = "netlink"))]
     pub fn send(&self, h: &mut NetlinkRouteHandle) -> Result<LinkGetResponse, Error> {
-        use nix::net::if_::if_indextoname;
-
         let ifinfomsg = IfinfomsgBuilder::default()
             .ifi_family(RtAddrFamily::Unspecified)
             .build()?;
@@ -84,55 +82,58 @@ impl LinkGetRequest {
                     continue;
                 }
 
-                // `ifi_type` is the ARPHRD_* hardware type; recover the raw
-                // value (neli's Arphrd enum omits some, e.g. WiFi) and map it.
-                let hw_type = crate::link::get_response::LinkType::from(u16::from(*p.ifi_type()));
-                let flags = (*p.ifi_flags()).into();
-
-                let mut if_name = None;
-                let mut mtu = None;
-                let mut address = None;
-                let mut broadcast = None;
-                let mut master = None;
-                let mut kind = None;
-
-                for rtattr in p.rtattrs().iter() {
-                    match *rtattr.rta_type() {
-                        Ifla::Ifname => {
-                            if_name = Some(crate::util::mappers::ip::rtattr_to_string(rtattr)?)
-                        }
-                        Ifla::Mtu => mtu = Some(rtattr_to_u32(rtattr, "link MTU")?),
-                        Ifla::Address => address = Some(rtattr_to_hwaddr(rtattr)),
-                        Ifla::Broadcast => broadcast = Some(rtattr_to_hwaddr(rtattr)),
-                        Ifla::Master => master = Some(rtattr_to_u32(rtattr, "master index")?),
-                        Ifla::Linkinfo => kind = rtattr_to_kind(rtattr),
-                        _ => {}
-                    }
-                }
-
-                let master_name = master
-                    .and_then(|idx| if_indextoname(idx).ok().and_then(|n| n.into_string().ok()));
-
-                links.insert(
-                    if_index,
-                    Link {
-                        if_index,
-                        if_name,
-                        hw_type,
-                        flags,
-                        mtu,
-                        address,
-                        broadcast,
-                        master,
-                        master_name,
-                        kind,
-                    },
-                );
+                links.insert(if_index, parse_link(p)?);
             }
         }
 
         Ok(LinkGetResponse { links })
     }
+}
+
+#[cfg(all(target_os = "linux", feature = "netlink"))]
+pub(crate) fn parse_link(p: &Ifinfomsg) -> Result<Link, Error> {
+    use nix::net::if_::if_indextoname;
+
+    let if_index = *p.ifi_index() as u32;
+    // `ifi_type` is the ARPHRD_* hardware type; recover the raw
+    // value (neli's Arphrd enum omits some, e.g. WiFi) and map it.
+    let hw_type = crate::link::get_response::LinkType::from(u16::from(*p.ifi_type()));
+    let flags = (*p.ifi_flags()).into();
+
+    let mut if_name = None;
+    let mut mtu = None;
+    let mut address = None;
+    let mut broadcast = None;
+    let mut master = None;
+    let mut kind = None;
+
+    for rtattr in p.rtattrs().iter() {
+        match *rtattr.rta_type() {
+            Ifla::Ifname => if_name = Some(crate::util::mappers::ip::rtattr_to_string(rtattr)?),
+            Ifla::Mtu => mtu = Some(rtattr_to_u32(rtattr, "link MTU")?),
+            Ifla::Address => address = Some(rtattr_to_hwaddr(rtattr)),
+            Ifla::Broadcast => broadcast = Some(rtattr_to_hwaddr(rtattr)),
+            Ifla::Master => master = Some(rtattr_to_u32(rtattr, "master index")?),
+            Ifla::Linkinfo => kind = rtattr_to_kind(rtattr),
+            _ => {}
+        }
+    }
+
+    let master_name =
+        master.and_then(|idx| if_indextoname(idx).ok().and_then(|n| n.into_string().ok()));
+
+    Ok(Link {
+        if_index,
+        if_name,
+        hw_type,
+        flags,
+        mtu,
+        address,
+        broadcast,
+        master,
+        master_name,
+        kind,
+    })
 }
 
 #[cfg(all(target_os = "linux", feature = "netlink"))]
