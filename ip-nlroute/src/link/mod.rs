@@ -5,6 +5,7 @@ mod delete_response;
 mod flags;
 mod get;
 mod get_response;
+mod monitor;
 mod set;
 mod set_response;
 
@@ -15,5 +16,6 @@ pub use delete_response::*;
 pub use flags::*;
 pub use get::*;
 pub use get_response::*;
+pub use monitor::*;
 pub use set::*;
 pub use set_response::*;
