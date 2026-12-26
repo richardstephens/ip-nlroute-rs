@@ -1,5 +1,5 @@
 /// Flags associated with a network link (`IFF_*`).
-#[derive(Default, Clone, Copy, Debug)]
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LinkFlags {
     pub up: bool,
     pub broadcast: bool,

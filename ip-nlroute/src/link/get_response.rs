@@ -3,7 +3,7 @@ use crate::link::flags::LinkFlags;
 use std::collections::BTreeMap;
 use std::fmt;
 
-#[derive(Debug)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct LinkGetResponse {
     pub links: BTreeMap<u32, Link>,
 }
@@ -28,7 +28,7 @@ impl LinkGetResponse {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Link {
     pub if_index: u32,
     pub if_name: Option<String>,
@@ -46,6 +46,34 @@ pub struct Link {
     pub master_name: Option<String>,
     /// Link kind (e.g. "bridge", "veth"), from IFLA_INFO_KIND.
     pub kind: Option<String>,
+    pub operstate: Option<LinkOperState>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LinkOperState {
+    Unknown,
+    NotPresent,
+    Down,
+    LowerLayerDown,
+    Testing,
+    Dormant,
+    Up,
+    Other(u8),
+}
+
+impl From<u8> for LinkOperState {
+    fn from(value: u8) -> Self {
+        match value {
+            0 => LinkOperState::Unknown,
+            1 => LinkOperState::NotPresent,
+            2 => LinkOperState::Down,
+            3 => LinkOperState::LowerLayerDown,
+            4 => LinkOperState::Testing,
+            5 => LinkOperState::Dormant,
+            6 => LinkOperState::Up,
+            other => LinkOperState::Other(other),
+        }
+    }
 }
 
 /// Hardware type of a link, from the `ifi_type` (ARPHRD_*) field. (`linux/if_arp.h`)

@@ -106,6 +106,7 @@ pub(crate) fn parse_link(p: &Ifinfomsg) -> Result<Link, Error> {
     let mut broadcast = None;
     let mut master = None;
     let mut kind = None;
+    let mut operstate = None;
 
     for rtattr in p.rtattrs().iter() {
         match *rtattr.rta_type() {
@@ -115,6 +116,17 @@ pub(crate) fn parse_link(p: &Ifinfomsg) -> Result<Link, Error> {
             Ifla::Broadcast => broadcast = Some(rtattr_to_hwaddr(rtattr)),
             Ifla::Master => master = Some(rtattr_to_u32(rtattr, "master index")?),
             Ifla::Linkinfo => kind = rtattr_to_kind(rtattr),
+            Ifla::Operstate => {
+                operstate = Some(
+                    rtattr
+                        .get_payload_as::<u8>()
+                        .map(crate::link::get_response::LinkOperState::from)
+                        .map_err(|e| Error::Deserialise {
+                            what: "link operstate",
+                            source: Box::new(e),
+                        })?,
+                );
+            }
             _ => {}
         }
     }
@@ -133,6 +145,7 @@ pub(crate) fn parse_link(p: &Ifinfomsg) -> Result<Link, Error> {
         master,
         master_name,
         kind,
+        operstate,
     })
 }
 
