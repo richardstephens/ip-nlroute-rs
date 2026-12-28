@@ -253,6 +253,7 @@ dependencies = [
  "anyhow",
  "clap",
  "ip-nlroute",
+ "serde_json",
 ]
 
 [[package]]
