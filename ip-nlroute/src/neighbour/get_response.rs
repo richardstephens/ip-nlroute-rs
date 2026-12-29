@@ -1,0 +1,107 @@
+use crate::link::HwAddr;
+#[cfg(all(target_os = "linux", feature = "netlink"))]
+use neli::consts::rtnl::{Ntf, Nud};
+use std::net::Ipv4Addr;
+
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct NeighbourGetResponse {
+    pub neighbours: Vec<Neighbour>,
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Neighbour {
+    pub dst: Option<Ipv4Addr>,
+    pub if_index: u32,
+    pub if_name: Option<String>,
+    pub lladdr: Option<HwAddr>,
+    pub state: NeighbourState,
+    pub flags: NeighbourFlags,
+    pub probes: Option<u32>,
+    pub cacheinfo: Option<NeighbourCacheInfo>,
+}
+
+/// Neighbour reachability state (`NUD_*`), defined in
+/// [include/uapi/linux/neighbour.h](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/uapi/linux/neighbour.h).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum NeighbourState {
+    #[default]
+    None,
+    Incomplete,
+    Reachable,
+    Stale,
+    Delay,
+    Probe,
+    Failed,
+    Noarp,
+    Permanent,
+    Other(u16),
+}
+
+#[cfg(all(target_os = "linux", feature = "netlink"))]
+impl From<Nud> for NeighbourState {
+    fn from(value: Nud) -> Self {
+        let bits: u16 = value.into();
+        match bits {
+            0x00 => NeighbourState::None,
+            0x01 => NeighbourState::Incomplete,
+            0x02 => NeighbourState::Reachable,
+            0x04 => NeighbourState::Stale,
+            0x08 => NeighbourState::Delay,
+            0x10 => NeighbourState::Probe,
+            0x20 => NeighbourState::Failed,
+            0x40 => NeighbourState::Noarp,
+            0x80 => NeighbourState::Permanent,
+            other => NeighbourState::Other(other),
+        }
+    }
+}
+
+/// Neighbour entry flags (`NTF_*`) defined in
+/// [include/uapi/linux/neighbour.h](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/uapi/linux/neighbour.h).
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NeighbourFlags {
+    pub use_flag: bool,
+    pub self_flag: bool,
+    pub master: bool,
+    pub proxy: bool,
+    pub ext_learned: bool,
+    pub offloaded: bool,
+    pub sticky: bool,
+    pub router: bool,
+}
+
+#[cfg(all(target_os = "linux", feature = "netlink"))]
+impl From<Ntf> for NeighbourFlags {
+    fn from(value: Ntf) -> Self {
+        let bits: u8 = value.into();
+        const NTF_USE: u8 = 1 << 0;
+        const NTF_SELF: u8 = 1 << 1;
+        const NTF_MASTER: u8 = 1 << 2;
+        const NTF_PROXY: u8 = 1 << 3;
+        const NTF_EXT_LEARNED: u8 = 1 << 4;
+        const NTF_OFFLOADED: u8 = 1 << 5;
+        const NTF_STICKY: u8 = 1 << 6;
+        const NTF_ROUTER: u8 = 1 << 7;
+
+        NeighbourFlags {
+            use_flag: bits & NTF_USE != 0,
+            self_flag: bits & NTF_SELF != 0,
+            master: bits & NTF_MASTER != 0,
+            proxy: bits & NTF_PROXY != 0,
+            ext_learned: bits & NTF_EXT_LEARNED != 0,
+            offloaded: bits & NTF_OFFLOADED != 0,
+            sticky: bits & NTF_STICKY != 0,
+            router: bits & NTF_ROUTER != 0,
+        }
+    }
+}
+
+/// Timing and reference statistics (`struct nda_cacheinfo`), defined in
+/// [include/uapi/linux/neighbour.h](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/uapi/linux/neighbour.h).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct NeighbourCacheInfo {
+    pub confirmed: u32,
+    pub used: u32,
+    pub updated: u32,
+    pub refcnt: u32,
+}
