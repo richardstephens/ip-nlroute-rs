@@ -7,7 +7,7 @@ resolver = "2"
 
 [workspace.package]
 description = "High(er)-level interface for working with host network configuration on linux"
-version = "0.0.5"
+version = "0.0.6"
 license = "MIT"
 repository = "https://github.com/richardstephens/ip-nlroute-rs"
 readme = "README.md"
