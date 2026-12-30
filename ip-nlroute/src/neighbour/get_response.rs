@@ -56,6 +56,23 @@ impl From<Nud> for NeighbourState {
     }
 }
 
+impl From<NeighbourState> for u16 {
+    fn from(value: NeighbourState) -> Self {
+        match value {
+            NeighbourState::None => 0x00,
+            NeighbourState::Incomplete => 0x01,
+            NeighbourState::Reachable => 0x02,
+            NeighbourState::Stale => 0x04,
+            NeighbourState::Delay => 0x08,
+            NeighbourState::Probe => 0x10,
+            NeighbourState::Failed => 0x20,
+            NeighbourState::Noarp => 0x40,
+            NeighbourState::Permanent => 0x80,
+            NeighbourState::Other(other) => other,
+        }
+    }
+}
+
 /// Neighbour entry flags (`NTF_*`) defined in
 /// [include/uapi/linux/neighbour.h](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/uapi/linux/neighbour.h).
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
@@ -104,4 +121,38 @@ pub struct NeighbourCacheInfo {
     pub used: u32,
     pub updated: u32,
     pub refcnt: u32,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn neighbour_state_to_u16() {
+        let cases = [
+            (NeighbourState::None, 0x00),
+            (NeighbourState::Incomplete, 0x01),
+            (NeighbourState::Reachable, 0x02),
+            (NeighbourState::Stale, 0x04),
+            (NeighbourState::Delay, 0x08),
+            (NeighbourState::Probe, 0x10),
+            (NeighbourState::Failed, 0x20),
+            (NeighbourState::Noarp, 0x40),
+            (NeighbourState::Permanent, 0x80),
+            (NeighbourState::Other(0x03), 0x03),
+            (NeighbourState::Other(0xFFFF), 0xFFFF),
+        ];
+        for (state, expected) in cases {
+            assert_eq!(u16::from(state), expected);
+        }
+    }
+
+    #[cfg(all(target_os = "linux", feature = "netlink"))]
+    #[test]
+    fn neighbour_state_round_trips_nud() {
+        for raw in 0..=u16::MAX {
+            let state = NeighbourState::from(Nud::from_bits_retain(raw));
+            assert_eq!(u16::from(state), raw);
+        }
+    }
 }

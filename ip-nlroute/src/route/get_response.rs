@@ -176,6 +176,20 @@ impl From<RouteProtocol> for Rtprot {
     }
 }
 
+impl From<RouteProtocol> for u8 {
+    fn from(value: RouteProtocol) -> Self {
+        match value {
+            RouteProtocol::Unspec => 0,
+            RouteProtocol::Redirect => 1,
+            RouteProtocol::Kernel => 2,
+            RouteProtocol::Boot => 3,
+            RouteProtocol::Static => 4,
+            RouteProtocol::Dhcp => 16,
+            RouteProtocol::Other(other) => other,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RouteScope {
     Universe,
@@ -210,6 +224,19 @@ impl From<RouteScope> for RtScope {
             RouteScope::Host => RtScope::Host,
             RouteScope::Nowhere => RtScope::Nowhere,
             RouteScope::Other(v) => RtScope::from(v),
+        }
+    }
+}
+
+impl From<RouteScope> for u8 {
+    fn from(value: RouteScope) -> Self {
+        match value {
+            RouteScope::Universe => 0,
+            RouteScope::Site => 200,
+            RouteScope::Link => 253,
+            RouteScope::Host => 254,
+            RouteScope::Nowhere => 255,
+            RouteScope::Other(other) => other,
         }
     }
 }
@@ -268,6 +295,102 @@ impl From<RouteType> for Rtn {
             RouteType::Nat => Rtn::Nat,
             RouteType::Xresolve => Rtn::Xresolve,
             RouteType::Other(v) => Rtn::from(v),
+        }
+    }
+}
+
+impl From<RouteType> for u8 {
+    fn from(value: RouteType) -> Self {
+        match value {
+            RouteType::Unspec => 0,
+            RouteType::Unicast => 1,
+            RouteType::Local => 2,
+            RouteType::Broadcast => 3,
+            RouteType::Anycast => 4,
+            RouteType::Multicast => 5,
+            RouteType::Blackhole => 6,
+            RouteType::Unreachable => 7,
+            RouteType::Prohibit => 8,
+            RouteType::Throw => 9,
+            RouteType::Nat => 10,
+            RouteType::Xresolve => 11,
+            RouteType::Other(other) => other,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn route_protocol_to_u8() {
+        let cases = [
+            (RouteProtocol::Unspec, 0),
+            (RouteProtocol::Redirect, 1),
+            (RouteProtocol::Kernel, 2),
+            (RouteProtocol::Boot, 3),
+            (RouteProtocol::Static, 4),
+            (RouteProtocol::Dhcp, 16),
+            (RouteProtocol::Other(42), 42),
+        ];
+        for (protocol, expected) in cases {
+            assert_eq!(u8::from(protocol), expected);
+        }
+    }
+
+    #[test]
+    fn route_scope_to_u8() {
+        let cases = [
+            (RouteScope::Universe, 0),
+            (RouteScope::Site, 200),
+            (RouteScope::Link, 253),
+            (RouteScope::Host, 254),
+            (RouteScope::Nowhere, 255),
+            (RouteScope::Other(100), 100),
+        ];
+        for (scope, expected) in cases {
+            assert_eq!(u8::from(scope), expected);
+        }
+    }
+
+    #[test]
+    fn route_type_to_u8() {
+        let cases = [
+            (RouteType::Unspec, 0),
+            (RouteType::Unicast, 1),
+            (RouteType::Local, 2),
+            (RouteType::Broadcast, 3),
+            (RouteType::Anycast, 4),
+            (RouteType::Multicast, 5),
+            (RouteType::Blackhole, 6),
+            (RouteType::Unreachable, 7),
+            (RouteType::Prohibit, 8),
+            (RouteType::Throw, 9),
+            (RouteType::Nat, 10),
+            (RouteType::Xresolve, 11),
+            (RouteType::Other(99), 99),
+        ];
+        for (route_type, expected) in cases {
+            assert_eq!(u8::from(route_type), expected);
+        }
+    }
+
+    #[cfg(all(target_os = "linux", feature = "netlink"))]
+    #[test]
+    fn route_enums_round_trip_with_neli() {
+        for raw in 0..=u8::MAX {
+            let protocol = RouteProtocol::from(Rtprot::from(raw));
+            assert_eq!(u8::from(protocol), raw);
+            assert_eq!(u8::from(Rtprot::from(protocol)), raw);
+
+            let scope = RouteScope::from(RtScope::from(raw));
+            assert_eq!(u8::from(scope), raw);
+            assert_eq!(u8::from(RtScope::from(scope)), raw);
+
+            let route_type = RouteType::from(Rtn::from(raw));
+            assert_eq!(u8::from(route_type), raw);
+            assert_eq!(u8::from(Rtn::from(route_type)), raw);
         }
     }
 }

@@ -76,6 +76,21 @@ impl From<u8> for LinkOperState {
     }
 }
 
+impl From<LinkOperState> for u8 {
+    fn from(value: LinkOperState) -> Self {
+        match value {
+            LinkOperState::Unknown => 0,
+            LinkOperState::NotPresent => 1,
+            LinkOperState::Down => 2,
+            LinkOperState::LowerLayerDown => 3,
+            LinkOperState::Testing => 4,
+            LinkOperState::Dormant => 5,
+            LinkOperState::Up => 6,
+            LinkOperState::Other(other) => other,
+        }
+    }
+}
+
 /// Hardware type of a link, from the `ifi_type` (ARPHRD_*) field. (`linux/if_arp.h`)
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LinkType {
@@ -226,6 +241,81 @@ impl From<u16> for LinkType {
     }
 }
 
+impl From<LinkType> for u16 {
+    fn from(value: LinkType) -> Self {
+        match value {
+            LinkType::Netrom => 0,
+            LinkType::Ether => 1,
+            LinkType::Eether => 2,
+            LinkType::Ax25 => 3,
+            LinkType::Pronet => 4,
+            LinkType::Chaos => 5,
+            LinkType::Ieee802 => 6,
+            LinkType::Arcnet => 7,
+            LinkType::Appletlk => 8,
+            LinkType::Dlci => 15,
+            LinkType::Atm => 19,
+            LinkType::Metricom => 23,
+            LinkType::Ieee1394 => 24,
+            LinkType::Eui64 => 27,
+            LinkType::Infiniband => 32,
+            LinkType::Slip => 256,
+            LinkType::Cslip => 257,
+            LinkType::Slip6 => 258,
+            LinkType::Cslip6 => 259,
+            LinkType::Rsrvd => 260,
+            LinkType::Adapt => 264,
+            LinkType::Rose => 270,
+            LinkType::X25 => 271,
+            LinkType::Hwx25 => 272,
+            LinkType::Can => 280,
+            LinkType::Mctp => 290,
+            LinkType::Ppp => 512,
+            LinkType::Cisco => 513,
+            LinkType::Lapb => 516,
+            LinkType::Ddcmp => 517,
+            LinkType::RawHdlc => 518,
+            LinkType::RawIp => 519,
+            LinkType::Tunnel => 768,
+            LinkType::Tunnel6 => 769,
+            LinkType::Frad => 770,
+            LinkType::Skip => 771,
+            LinkType::Loopback => 772,
+            LinkType::Localtlk => 773,
+            LinkType::Fddi => 774,
+            LinkType::Bif => 775,
+            LinkType::Sit => 776,
+            LinkType::Ipddp => 777,
+            LinkType::Ipgre => 778,
+            LinkType::Pimreg => 779,
+            LinkType::Hippi => 780,
+            LinkType::Ash => 781,
+            LinkType::Econet => 782,
+            LinkType::Irda => 783,
+            LinkType::Fcpp => 784,
+            LinkType::Fcal => 785,
+            LinkType::Fcpl => 786,
+            LinkType::Fcfabric => 787,
+            LinkType::Ieee802Tr => 800,
+            LinkType::Ieee80211 => 801,
+            LinkType::Ieee80211Prism => 802,
+            LinkType::Ieee80211Radiotap => 803,
+            LinkType::Ieee802154 => 804,
+            LinkType::Ieee802154Monitor => 805,
+            LinkType::Phonet => 820,
+            LinkType::PhonetPipe => 821,
+            LinkType::Caif => 822,
+            LinkType::Ip6gre => 823,
+            LinkType::Netlink => 824,
+            LinkType::SixLowpan => 825,
+            LinkType::Vsockmon => 826,
+            LinkType::None => 0xFFFE,
+            LinkType::Void => 0xFFFF,
+            LinkType::Other(other) => other,
+        }
+    }
+}
+
 /// A link-layer (hardware) address, rendered as colon-separated hex.
 #[derive(Clone, PartialEq, Eq)]
 pub struct HwAddr(pub Vec<u8>);
@@ -241,5 +331,28 @@ impl fmt::Debug for HwAddr {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         // Render as the address string rather than a byte array, even under {:#?}.
         write!(f, "{self}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn link_oper_state_round_trips_u8() {
+        for raw in 0..=u8::MAX {
+            let state = LinkOperState::from(raw);
+            assert_eq!(u8::from(state), raw);
+        }
+        assert_eq!(u8::from(LinkOperState::Other(6)), 6);
+    }
+
+    #[test]
+    fn link_type_round_trips_u16() {
+        for raw in 0..=u16::MAX {
+            let link_type = LinkType::from(raw);
+            assert_eq!(u16::from(link_type), raw);
+        }
+        assert_eq!(u16::from(LinkType::Other(1)), 1);
     }
 }
