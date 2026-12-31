@@ -49,7 +49,8 @@ pub struct Link {
     pub operstate: Option<LinkOperState>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::Display)]
+#[strum(serialize_all = "UPPERCASE")]
 pub enum LinkOperState {
     Unknown,
     NotPresent,
@@ -58,6 +59,7 @@ pub enum LinkOperState {
     Testing,
     Dormant,
     Up,
+    #[strum(to_string = "OTHER({0})")]
     Other(u8),
 }
 
@@ -92,76 +94,94 @@ impl From<LinkOperState> for u8 {
 }
 
 /// Hardware type of a link, from the `ifi_type` (ARPHRD_*) field. (`linux/if_arp.h`)
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::Display)]
+#[strum(serialize_all = "lowercase")]
 pub enum LinkType {
-    Netrom,            // ARPHRD_NETROM (0)
-    Ether,             // ARPHRD_ETHER (1) - Ethernet
-    Eether,            // ARPHRD_EETHER (2) - experimental Ethernet
-    Ax25,              // ARPHRD_AX25 (3) - AX.25 amateur radio
-    Pronet,            // ARPHRD_PRONET (4)
-    Chaos,             // ARPHRD_CHAOS (5)
-    Ieee802,           // ARPHRD_IEEE802 (6) - Token Ring / 802.2
-    Arcnet,            // ARPHRD_ARCNET (7)
-    Appletlk,          // ARPHRD_APPLETLK (8) - AppleTalk
-    Dlci,              // ARPHRD_DLCI (15) - Frame Relay DLCI
-    Atm,               // ARPHRD_ATM (19)
-    Metricom,          // ARPHRD_METRICOM (23)
-    Ieee1394,          // ARPHRD_IEEE1394 (24) - FireWire
-    Eui64,             // ARPHRD_EUI64 (27)
-    Infiniband,        // ARPHRD_INFINIBAND (32)
-    Slip,              // ARPHRD_SLIP (256)
-    Cslip,             // ARPHRD_CSLIP (257)
-    Slip6,             // ARPHRD_SLIP6 (258)
-    Cslip6,            // ARPHRD_CSLIP6 (259)
-    Rsrvd,             // ARPHRD_RSRVD (260)
-    Adapt,             // ARPHRD_ADAPT (264)
-    Rose,              // ARPHRD_ROSE (270)
-    X25,               // ARPHRD_X25 (271) - CCITT X.25
-    Hwx25,             // ARPHRD_HWX25 (272)
-    Can,               // ARPHRD_CAN (280) - Controller Area Network
-    Mctp,              // ARPHRD_MCTP (290)
-    Ppp,               // ARPHRD_PPP (512)
-    Cisco,             // ARPHRD_CISCO / ARPHRD_HDLC (513) - Cisco HDLC
-    Lapb,              // ARPHRD_LAPB (516)
-    Ddcmp,             // ARPHRD_DDCMP (517)
-    RawHdlc,           // ARPHRD_RAWHDLC (518)
-    RawIp,             // ARPHRD_RAWIP (519) - raw IP (e.g. WWAN modems)
-    Tunnel,            // ARPHRD_TUNNEL (768) - IPIP tunnel
-    Tunnel6,           // ARPHRD_TUNNEL6 (769) - IP6IP6 tunnel
-    Frad,              // ARPHRD_FRAD (770)
-    Skip,              // ARPHRD_SKIP (771)
-    Loopback,          // ARPHRD_LOOPBACK (772)
-    Localtlk,          // ARPHRD_LOCALTLK (773)
-    Fddi,              // ARPHRD_FDDI (774)
-    Bif,               // ARPHRD_BIF (775)
-    Sit,               // ARPHRD_SIT (776) - IPv6-in-IPv4
-    Ipddp,             // ARPHRD_IPDDP (777)
-    Ipgre,             // ARPHRD_IPGRE (778) - GRE over IPv4
-    Pimreg,            // ARPHRD_PIMREG (779)
-    Hippi,             // ARPHRD_HIPPI (780)
-    Ash,               // ARPHRD_ASH (781)
-    Econet,            // ARPHRD_ECONET (782)
-    Irda,              // ARPHRD_IRDA (783)
-    Fcpp,              // ARPHRD_FCPP (784) - Fibre Channel point-to-point
-    Fcal,              // ARPHRD_FCAL (785) - Fibre Channel arbitrated loop
-    Fcpl,              // ARPHRD_FCPL (786) - Fibre Channel public loop
-    Fcfabric,          // ARPHRD_FCFABRIC (787) - Fibre Channel fabric
-    Ieee802Tr,         // ARPHRD_IEEE802_TR (800)
-    Ieee80211,         // ARPHRD_IEEE80211 (801) - WiFi
-    Ieee80211Prism,    // ARPHRD_IEEE80211_PRISM (802)
+    Netrom,  // ARPHRD_NETROM (0)
+    Ether,   // ARPHRD_ETHER (1) - Ethernet
+    Eether,  // ARPHRD_EETHER (2) - experimental Ethernet
+    Ax25,    // ARPHRD_AX25 (3) - AX.25 amateur radio
+    Pronet,  // ARPHRD_PRONET (4)
+    Chaos,   // ARPHRD_CHAOS (5)
+    Ieee802, // ARPHRD_IEEE802 (6) - Token Ring / 802.2
+    Arcnet,  // ARPHRD_ARCNET (7)
+    #[strum(serialize = "atalk")]
+    Appletlk, // ARPHRD_APPLETLK (8) - AppleTalk
+    Dlci,    // ARPHRD_DLCI (15) - Frame Relay DLCI
+    Atm,     // ARPHRD_ATM (19)
+    Metricom, // ARPHRD_METRICOM (23)
+    Ieee1394, // ARPHRD_IEEE1394 (24) - FireWire
+    Eui64,   // ARPHRD_EUI64 (27)
+    Infiniband, // ARPHRD_INFINIBAND (32)
+    Slip,    // ARPHRD_SLIP (256)
+    Cslip,   // ARPHRD_CSLIP (257)
+    Slip6,   // ARPHRD_SLIP6 (258)
+    Cslip6,  // ARPHRD_CSLIP6 (259)
+    Rsrvd,   // ARPHRD_RSRVD (260)
+    Adapt,   // ARPHRD_ADAPT (264)
+    Rose,    // ARPHRD_ROSE (270)
+    X25,     // ARPHRD_X25 (271) - CCITT X.25
+    Hwx25,   // ARPHRD_HWX25 (272)
+    Can,     // ARPHRD_CAN (280) - Controller Area Network
+    Mctp,    // ARPHRD_MCTP (290)
+    Ppp,     // ARPHRD_PPP (512)
+    #[strum(serialize = "hdlc")]
+    Cisco, // ARPHRD_CISCO / ARPHRD_HDLC (513) - Cisco HDLC
+    Lapb,    // ARPHRD_LAPB (516)
+    Ddcmp,   // ARPHRD_DDCMP (517)
+    RawHdlc, // ARPHRD_RAWHDLC (518)
+    RawIp,   // ARPHRD_RAWIP (519) - raw IP (e.g. WWAN modems)
+    #[strum(serialize = "ipip")]
+    Tunnel, // ARPHRD_TUNNEL (768) - IPIP tunnel
+    Tunnel6, // ARPHRD_TUNNEL6 (769) - IP6IP6 tunnel
+    Frad,    // ARPHRD_FRAD (770)
+    Skip,    // ARPHRD_SKIP (771)
+    Loopback, // ARPHRD_LOOPBACK (772)
+    #[strum(serialize = "ltalk")]
+    Localtlk, // ARPHRD_LOCALTLK (773)
+    Fddi,    // ARPHRD_FDDI (774)
+    Bif,     // ARPHRD_BIF (775)
+    Sit,     // ARPHRD_SIT (776) - IPv6-in-IPv4
+    #[strum(serialize = "ip/ddp")]
+    Ipddp, // ARPHRD_IPDDP (777)
+    #[strum(serialize = "gre")]
+    Ipgre, // ARPHRD_IPGRE (778) - GRE over IPv4
+    Pimreg,  // ARPHRD_PIMREG (779)
+    Hippi,   // ARPHRD_HIPPI (780)
+    Ash,     // ARPHRD_ASH (781)
+    Econet,  // ARPHRD_ECONET (782)
+    Irda,    // ARPHRD_IRDA (783)
+    Fcpp,    // ARPHRD_FCPP (784) - Fibre Channel point-to-point
+    Fcal,    // ARPHRD_FCAL (785) - Fibre Channel arbitrated loop
+    Fcpl,    // ARPHRD_FCPL (786) - Fibre Channel public loop
+    #[strum(serialize = "fcfb0")]
+    Fcfabric, // ARPHRD_FCFABRIC (787) - Fibre Channel fabric
+    #[strum(serialize = "tr")]
+    Ieee802Tr, // ARPHRD_IEEE802_TR (800)
+    #[strum(serialize = "ieee802.11")]
+    Ieee80211, // ARPHRD_IEEE80211 (801) - WiFi
+    #[strum(serialize = "ieee802.11/prism")]
+    Ieee80211Prism, // ARPHRD_IEEE80211_PRISM (802)
+    #[strum(serialize = "ieee802.11/radiotap")]
     Ieee80211Radiotap, // ARPHRD_IEEE80211_RADIOTAP (803)
-    Ieee802154,        // ARPHRD_IEEE802154 (804)
+    #[strum(serialize = "ieee802.15.4")]
+    Ieee802154, // ARPHRD_IEEE802154 (804)
+    #[strum(serialize = "ieee802.15.4/monitor")]
     Ieee802154Monitor, // ARPHRD_IEEE802154_MONITOR (805)
-    Phonet,            // ARPHRD_PHONET (820)
-    PhonetPipe,        // ARPHRD_PHONET_PIPE (821)
-    Caif,              // ARPHRD_CAIF (822)
-    Ip6gre,            // ARPHRD_IP6GRE (823) - GRE over IPv6
-    Netlink,           // ARPHRD_NETLINK (824)
-    SixLowpan,         // ARPHRD_6LOWPAN (825)
-    Vsockmon,          // ARPHRD_VSOCKMON (826)
-    None,              // ARPHRD_NONE (0xFFFE) - no link-layer header, e.g. tun
-    Void,              // ARPHRD_VOID (0xFFFF)
+    Phonet,  // ARPHRD_PHONET (820)
+    #[strum(serialize = "phonet_pipe")]
+    PhonetPipe, // ARPHRD_PHONET_PIPE (821)
+    Caif,    // ARPHRD_CAIF (822)
+    #[strum(serialize = "gre6")]
+    Ip6gre, // ARPHRD_IP6GRE (823) - GRE over IPv6
+    Netlink, // ARPHRD_NETLINK (824)
+    #[strum(serialize = "6lowpan")]
+    SixLowpan, // ARPHRD_6LOWPAN (825)
+    Vsockmon, // ARPHRD_VSOCKMON (826)
+    None,    // ARPHRD_NONE (0xFFFE) - no link-layer header, e.g. tun
+    Void,    // ARPHRD_VOID (0xFFFF)
     /// Any ARPHRD value not named above, preserved verbatim.
+    #[strum(to_string = "[{0}]")]
     Other(u16),
 }
 
@@ -354,5 +374,29 @@ mod tests {
             assert_eq!(u16::from(link_type), raw);
         }
         assert_eq!(u16::from(LinkType::Other(1)), 1);
+    }
+
+    #[test]
+    fn link_enums_display() {
+        assert_eq!(LinkOperState::Unknown.to_string(), "UNKNOWN");
+        assert_eq!(LinkOperState::LowerLayerDown.to_string(), "LOWERLAYERDOWN");
+        assert_eq!(LinkOperState::Up.to_string(), "UP");
+        assert_eq!(LinkOperState::Other(99).to_string(), "OTHER(99)");
+
+        assert_eq!(LinkType::Ether.to_string(), "ether");
+        assert_eq!(LinkType::Loopback.to_string(), "loopback");
+        assert_eq!(LinkType::Appletlk.to_string(), "atalk");
+        assert_eq!(LinkType::Cisco.to_string(), "hdlc");
+        assert_eq!(LinkType::Tunnel.to_string(), "ipip");
+        assert_eq!(LinkType::Ipddp.to_string(), "ip/ddp");
+        assert_eq!(LinkType::Ipgre.to_string(), "gre");
+        assert_eq!(LinkType::Ieee80211.to_string(), "ieee802.11");
+        assert_eq!(
+            LinkType::Ieee802154Monitor.to_string(),
+            "ieee802.15.4/monitor"
+        );
+        assert_eq!(LinkType::PhonetPipe.to_string(), "phonet_pipe");
+        assert_eq!(LinkType::SixLowpan.to_string(), "6lowpan");
+        assert_eq!(LinkType::Other(1234).to_string(), "[1234]");
     }
 }

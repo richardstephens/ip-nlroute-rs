@@ -22,7 +22,8 @@ pub struct Neighbour {
 
 /// Neighbour reachability state (`NUD_*`), defined in
 /// [include/uapi/linux/neighbour.h](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/uapi/linux/neighbour.h).
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, strum::Display)]
+#[strum(serialize_all = "UPPERCASE")]
 pub enum NeighbourState {
     #[default]
     None,
@@ -34,6 +35,7 @@ pub enum NeighbourState {
     Failed,
     Noarp,
     Permanent,
+    #[strum(to_string = "{0:#x}")]
     Other(u16),
 }
 
@@ -113,6 +115,37 @@ impl From<Ntf> for NeighbourFlags {
     }
 }
 
+impl NeighbourFlags {
+    pub fn as_kernel_flag_names(&self) -> Vec<&'static str> {
+        let mut flags = Vec::new();
+        if self.use_flag {
+            flags.push("use");
+        }
+        if self.self_flag {
+            flags.push("self");
+        }
+        if self.master {
+            flags.push("master");
+        }
+        if self.proxy {
+            flags.push("proxy");
+        }
+        if self.ext_learned {
+            flags.push("extern_learn");
+        }
+        if self.offloaded {
+            flags.push("offload");
+        }
+        if self.sticky {
+            flags.push("sticky");
+        }
+        if self.router {
+            flags.push("router");
+        }
+        flags
+    }
+}
+
 /// Timing and reference statistics (`struct nda_cacheinfo`), defined in
 /// [include/uapi/linux/neighbour.h](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/uapi/linux/neighbour.h).
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -154,5 +187,38 @@ mod tests {
             let state = NeighbourState::from(Nud::from_bits_retain(raw));
             assert_eq!(u16::from(state), raw);
         }
+    }
+
+    #[test]
+    fn neighbour_state_display_and_flag_names() {
+        assert_eq!(NeighbourState::None.to_string(), "NONE");
+        assert_eq!(NeighbourState::Reachable.to_string(), "REACHABLE");
+        assert_eq!(NeighbourState::Permanent.to_string(), "PERMANENT");
+        assert_eq!(NeighbourState::Other(0x123).to_string(), "0x123");
+
+        assert!(NeighbourFlags::default().as_kernel_flag_names().is_empty());
+        let all = NeighbourFlags {
+            use_flag: true,
+            self_flag: true,
+            master: true,
+            proxy: true,
+            ext_learned: true,
+            offloaded: true,
+            sticky: true,
+            router: true,
+        };
+        assert_eq!(
+            all.as_kernel_flag_names(),
+            vec![
+                "use",
+                "self",
+                "master",
+                "proxy",
+                "extern_learn",
+                "offload",
+                "sticky",
+                "router",
+            ]
+        );
     }
 }

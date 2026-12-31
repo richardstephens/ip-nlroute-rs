@@ -135,7 +135,36 @@ impl From<RtmF> for RouteFlags {
         }
     }
 }
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+impl RouteFlags {
+    pub fn as_kernel_flag_names(&self) -> Vec<&'static str> {
+        let mut flags = Vec::new();
+        if self.dead {
+            flags.push("dead");
+        }
+        if self.pervasive {
+            flags.push("pervasive");
+        }
+        if self.onlink {
+            flags.push("onlink");
+        }
+        if self.offload {
+            flags.push("offload");
+        }
+        if self.linkdown {
+            flags.push("linkdown");
+        }
+        if self.unresolved {
+            flags.push("unresolved");
+        }
+        if self.trap {
+            flags.push("trap");
+        }
+        flags
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::Display)]
+#[strum(serialize_all = "lowercase")]
 pub enum RouteProtocol {
     Unspec,
     Redirect,
@@ -143,6 +172,7 @@ pub enum RouteProtocol {
     Boot,
     Static,
     Dhcp,
+    #[strum(to_string = "{0}")]
     Other(u8),
 }
 
@@ -190,13 +220,15 @@ impl From<RouteProtocol> for u8 {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::Display)]
+#[strum(serialize_all = "lowercase")]
 pub enum RouteScope {
     Universe,
     Site,
     Link,
     Host,
     Nowhere,
+    #[strum(to_string = "{0}")]
     Other(u8),
 }
 
@@ -241,7 +273,8 @@ impl From<RouteScope> for u8 {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::Display)]
+#[strum(serialize_all = "lowercase")]
 pub enum RouteType {
     Unspec,
     Unicast,
@@ -255,6 +288,7 @@ pub enum RouteType {
     Throw,
     Nat,
     Xresolve,
+    #[strum(to_string = "type_{0}")]
     Other(u8),
 }
 #[cfg(all(target_os = "linux", feature = "netlink"))]
@@ -392,5 +426,43 @@ mod tests {
             assert_eq!(u8::from(route_type), raw);
             assert_eq!(u8::from(Rtn::from(route_type)), raw);
         }
+    }
+
+    #[test]
+    fn route_enums_display_and_flag_names() {
+        assert_eq!(RouteProtocol::Kernel.to_string(), "kernel");
+        assert_eq!(RouteProtocol::Dhcp.to_string(), "dhcp");
+        assert_eq!(RouteProtocol::Other(42).to_string(), "42");
+
+        assert_eq!(RouteScope::Link.to_string(), "link");
+        assert_eq!(RouteScope::Host.to_string(), "host");
+        assert_eq!(RouteScope::Other(100).to_string(), "100");
+
+        assert_eq!(RouteType::Blackhole.to_string(), "blackhole");
+        assert_eq!(RouteType::Unreachable.to_string(), "unreachable");
+        assert_eq!(RouteType::Other(99).to_string(), "type_99");
+
+        assert!(RouteFlags::default().as_kernel_flag_names().is_empty());
+        let all = RouteFlags {
+            dead: true,
+            pervasive: true,
+            onlink: true,
+            offload: true,
+            linkdown: true,
+            unresolved: true,
+            trap: true,
+        };
+        assert_eq!(
+            all.as_kernel_flag_names(),
+            vec![
+                "dead",
+                "pervasive",
+                "onlink",
+                "offload",
+                "linkdown",
+                "unresolved",
+                "trap",
+            ]
+        );
     }
 }
