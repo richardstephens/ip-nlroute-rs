@@ -37,3 +37,50 @@ impl From<neli::consts::rtnl::Iff> for LinkFlags {
         }
     }
 }
+
+impl LinkFlags {
+    pub fn as_kernel_flag_names(&self) -> Vec<&'static str> {
+        let mut flags = vec![];
+        if self.loopback {
+            flags.push("LOOPBACK");
+        }
+        if self.broadcast {
+            flags.push("BROADCAST");
+        }
+        if self.pointopoint {
+            flags.push("POINTOPOINT");
+        }
+        if self.multicast {
+            flags.push("MULTICAST");
+        }
+        if self.noarp {
+            flags.push("NOARP");
+        }
+        if self.allmulti {
+            flags.push("ALLMULTI");
+        }
+        if self.promisc {
+            flags.push("PROMISC");
+        }
+        if self.master {
+            flags.push("MASTER");
+        }
+        if self.slave {
+            flags.push("SLAVE");
+        }
+        if self.running {
+            flags.push("RUNNING");
+        }
+        if self.up {
+            flags.push("UP");
+        }
+        if self.lower_up {
+            flags.push("LOWER_UP");
+        }
+        if self.dormant {
+            flags.push("DORMANT");
+        }
+
+        flags
+    }
+}
