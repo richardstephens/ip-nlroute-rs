@@ -18,6 +18,7 @@ neli = { version = "0.7", optional = true }
 nix = { version = "0.32", features = ["net", "poll", "socket"], optional = true }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
+libc = "0.2"
 serde_json = "1"
 
 [features]
